@@ -11,7 +11,8 @@
  *   cat        - OSM tag category suffix  (railway:signal:<cat>=...)
  *   type       - OSM tag value            (the FR:* string)
  *   caption    - optional template of the :caption tag, where {name} is a
- *                value of the SNCF data (e.g. "Km {kmPoint}", see osm-tags.js)
+ *                value of the SNCF data and {name|n} its number truncated to
+ *                n decimals (e.g. "Km {kmPoint|1}", see osm-tags.js)
  *
  * Context sections (one or both):
  *   default    - luminous form: { linkedTo?, properties }
@@ -225,7 +226,7 @@ const SIGNAL_MAPPING = {
         type: "FR:speed_indicator",
         subcat: "transition",
         subtype: "FR:Km",
-        caption: "Km {kmPoint}",
+        caption: "Km {kmPoint|1}",
         linkedTo: ["TIV D FIXE", "TIVD B FIX", "TIVD C FIX", "Z", "R"],
         properties: {
             form: "sign"

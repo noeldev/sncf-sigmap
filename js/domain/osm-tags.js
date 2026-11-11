@@ -14,7 +14,7 @@
  */
 
 import { resolveGroupDefs, getMappingEntry } from './signal-types.js';
-import { kmPointToDecimalKm, kmPointToSignKm } from './sncf-convert.js';
+import { kmPointToDecimalKm } from './sncf-convert.js';
 
 /**
  * Build the OSM tag key for a signal category.
@@ -45,30 +45,56 @@ export function getSignalId(signalType) {
     return entry.subcat ? `${base}:${entry.subcat}:ref` : `${base}:ref`;
 }
 
-// Variables of a caption template ({name}), computed from the SNCF data.
+// Variables of a caption template, computed from the SNCF data.
 const CAPTION_VARIABLES = {
-    // Kilometric point as written on the Km sign, e.g. "77,3"
-    kmPoint: p => kmPointToSignKm(p.kmPoint),
+    // Kilometric point as decimal km, as in railway:position:exact ("223.799")
+    kmPoint: p => kmPointToDecimalKm(p.kmPoint),
 };
 
-const RE_CAPTION_VARIABLE = /\{(\w+)\}/g;
+// {name} is the value of a variable; {name|n} is its number truncated (never
+// rounded) to n decimals, with a decimal comma as on the French signs.
+// Same notation and rules as the "completions" of the validator rule table
+// (FrenchRailwaySignalling, TagTemplate), so the validator, the MapRoulette
+// challenge and the bot compute the same captions.
+const RE_CAPTION_PLACEHOLDER = /\{(\w+)(?:\|(\d))?\}/g;
+const RE_PLAIN_NUMBER = /^(-?)(\d+)(?:\.(\d+))?$/;
 
 /**
- * Fill a caption template (mapping.caption, e.g. "Km {kmPoint}") with the
- * values of a signal. Returns null when a variable is unknown or has no value,
- * so that no partial caption is exported.
+ * Fill a caption template (mapping.caption, e.g. "Km {kmPoint|1}") with the
+ * values of a signal. Returns null when a variable is unknown, has no value,
+ * or is not a plain number where decimals are asked, so that no partial
+ * caption is exported.
  * @param {string} template
  * @param {object} p  normalized signal properties
  * @returns {string|null}
  */
 function _buildCaption(template, p) {
     let complete = true;
-    const caption = template.replace(RE_CAPTION_VARIABLE, (_, name) => {
-        const value = CAPTION_VARIABLES[name]?.(p);
-        if (value == null) complete = false;
+    const caption = template.replace(RE_CAPTION_PLACEHOLDER, (_, name, decimals) => {
+        const raw = CAPTION_VARIABLES[name]?.(p);
+        const value = decimals === undefined ? raw : _truncateNumber(raw, Number(decimals));
+        if (value == null || value === '') complete = false;
         return value ?? '';
     });
     return complete ? caption : null;
+}
+
+/**
+ * Truncate a plain decimal number by text, so no rounding can change a digit,
+ * and write it with a decimal comma: ("223.799", 1) -> "223,7",
+ * ("223", 1) -> "223,0", ("-0.05", 1) -> "0,0" (no sign when every written
+ * digit is zero). Returns null when the value is not a plain number.
+ * @param {string|null|undefined} value
+ * @param {number} decimals
+ * @returns {string|null}
+ */
+function _truncateNumber(value, decimals) {
+    const m = RE_PLAIN_NUMBER.exec(value ?? '');
+    if (!m) return null;
+    const [, minus, integer, fraction = ''] = m;
+    const kept = fraction.padEnd(decimals, '0').slice(0, decimals);
+    const sign = minus && /[1-9]/.test(integer + kept) ? '-' : '';
+    return decimals === 0 ? sign + integer : `${sign}${integer},${kept}`;
 }
 
 /**
@@ -87,7 +113,7 @@ function _buildCaption(template, p) {
  *   railway:signal:<cat>=<type>
  *   railway:signal:<cat>:<property>=<value>   (from mapping.properties)
  *   railway:signal:<cat>:ref=<networkId>
- *   railway:signal:<cat>:caption=<caption>     (from mapping.caption, e.g. "Km {kmPoint}")
+ *   railway:signal:<cat>:caption=<caption>     (from mapping.caption, e.g. "Km {kmPoint|1}")
  *
  * For unmapped signals:
  *   fixme=Unavailable specs: '<type>' (<networkId>)
