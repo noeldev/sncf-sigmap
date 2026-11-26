@@ -300,17 +300,28 @@ const SIGNAL_MAPPING = {
             form: "light"
         }
     },
+    // Tableau B (Ile-de-France dense zone): reminder board at the facing Carre.
+    "B": {
+        group: "route",
+        cat: "level",
+        type: "FR:B",
+        linkedTo: ["CARRE"],
+        properties: {
+            form: "light"
+        }
+    },
     "IDD": {
         group: "route",
-        cat: "switch",
+        cat: "route_distant",
         type: "FR:TIDD",
+        allowMultiple: true,
         properties: {
             form: "light"
         }
     },
     "TLD": {
         group: "route",
-        cat: "route_distant",
+        cat: "route",
         type: "FR:TLD",
         allowMultiple: true,
         properties: {
