@@ -303,7 +303,7 @@ const SIGNAL_MAPPING = {
     // Tableau B (Ile-de-France dense zone): reminder board at the facing Carre.
     "B": {
         group: "route",
-        cat: "level",
+        cat: "route",
         type: "FR:B",
         linkedTo: ["CARRE"],
         properties: {
